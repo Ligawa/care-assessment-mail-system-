@@ -7,9 +7,9 @@ import TestEmailButton from '@/components/test-email-button'
 
 export type PassedInterview = { id: string; name: string; email: string; role: string; completedAt: string | null }
 export type PublishedAssessment = { id: string; title: string }
-export type InviteRow = { id: string; name: string; email: string; role: string; assessmentId: string; assessmentTitle: string; status: string; invitedAt: string; deadlineAt: string; completedAt: string | null; submissionId: string | null; score: { percentage: number; correct: number; total: number } | null }
+export type InviteRow = { id: string; name: string; email: string; role: string; assessmentId: string; assessmentTitle: string; status: string; invitedAt: string; deadlineAt: string; completedAt: string | null; submissionId: string | null; decisionStatus: string | null; score: { percentage: number; correct: number; total: number } | null }
 
-type Tab = 'pending' | 'invited' | 'completed'
+type Tab = 'pending' | 'invited' | 'review' | 'completed'
 const CHUNK = 20
 
 function formatDate(value: string | null) {
@@ -38,11 +38,13 @@ export default function AssessmentInviteBoard({ passed, invites, assessments, ge
   const pending = useMemo(() => passed.filter(item => !invitedKeys.has(`${item.email}|${item.role.toLowerCase()}`)), [passed, invitedKeys])
   const invitedOnly = invites.filter(invite => invite.status === 'invited')
   const completed = invites.filter(invite => invite.status === 'completed')
+  const needsDecision = completed.filter(invite => invite.submissionId && (!invite.decisionStatus || invite.decisionStatus === 'pending'))
   const roles = useMemo(() => [...new Set([...passed.map(item => item.role), ...invites.map(invite => invite.role)])].sort(), [passed, invites])
 
   const matches = (name: string, email: string, role: string) => (roleFilter === 'all' || role === roleFilter) && `${name} ${email}`.toLowerCase().includes(search.toLowerCase())
   const pendingList = pending.filter(item => matches(item.name, item.email, item.role))
   const invitedList = invitedOnly.filter(item => matches(item.name, item.email, item.role))
+  const reviewList = needsDecision.filter(item => matches(item.name, item.email, item.role))
   const completedList = completed.filter(item => matches(item.name, item.email, item.role))
 
   function changeRole(role: string) {
@@ -111,13 +113,14 @@ export default function AssessmentInviteBoard({ passed, invites, assessments, ge
     { key: 'passed', label: 'Passed interview', value: passed.length, hint: 'Forwarded to assessments' },
     { key: 'pending', label: 'Pending invite', value: pending.length, hint: 'Not yet invited' },
     { key: 'invited', label: 'Invited', value: invitedOnly.length, hint: 'Awaiting completion' },
-    { key: 'completed', label: 'Completed', value: completed.length, hint: 'Eligible for offer letter' },
+    { key: 'review', label: 'Needs decision', value: needsDecision.length, hint: 'Completed; review pass/fail' },
+    { key: 'completed', label: 'Completed', value: completed.length, hint: 'Assessment submissions' },
   ]
-  const tabs: { key: Tab; label: string; count: number }[] = [{ key: 'pending', label: 'Pending invite', count: pending.length }, { key: 'invited', label: 'Invited', count: invitedOnly.length }, { key: 'completed', label: 'Completed', count: completed.length }]
+  const tabs: { key: Tab; label: string; count: number }[] = [{ key: 'pending', label: 'Pending invite', count: pending.length }, { key: 'invited', label: 'Invited', count: invitedOnly.length }, { key: 'review', label: 'Needs decision', count: needsDecision.length }, { key: 'completed', label: 'Completed', count: completed.length }]
 
   return (
     <div className="mt-10 space-y-8">
-      <section aria-label="Assessment statistics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Assessment statistics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {stats.map(stat => (
           <button key={stat.key} type="button" onClick={() => stat.key !== 'passed' && setTab(stat.key)} className={`rounded-2xl border bg-white p-5 text-left ${stat.key === tab ? 'border-[#f47700]' : 'border-[#ded8ca]'}`}>
             <p className="text-sm font-semibold text-[#455c7d]">{stat.label}</p>
@@ -185,21 +188,23 @@ export default function AssessmentInviteBoard({ passed, invites, assessments, ge
         )}
 
         {tab === 'invited' && <InviteTable rows={invitedList} generatedAt={generatedAt} empty="No pending assessment invites." />}
+        {tab === 'review' && <InviteTable rows={reviewList} generatedAt={generatedAt} completed pendingDecision empty="No completed assessments are awaiting a decision." />}
         {tab === 'completed' && <InviteTable rows={completedList} generatedAt={generatedAt} completed empty="No applicants have completed the assessment yet." />}
       </section>
     </div>
   )
 }
 
-function InviteTable({ rows, completed, empty, generatedAt }: { rows: InviteRow[]; completed?: boolean; empty: string; generatedAt: number }) {
+function InviteTable({ rows, completed, pendingDecision, empty, generatedAt }: { rows: InviteRow[]; completed?: boolean; pendingDecision?: boolean; empty: string; generatedAt: number }) {
   if (!rows.length) return <p className="mt-6 text-sm text-[#455c7d]">{empty}</p>
   return (
     <div className="mt-6 overflow-x-auto">
-      <table className="w-full min-w-[720px] text-left text-sm">
-        <thead className="text-[#455c7d]"><tr><th className="py-2 pr-3">Applicant</th><th className="py-2 pr-3">Role</th><th className="py-2 pr-3">Assessment</th><th className="py-2 pr-3">Invited</th><th className="py-2 pr-3">{completed ? 'Completed' : 'Deadline'}</th>{completed && <><th className="py-2 pr-3">Score</th><th className="py-2">Review</th></>}</tr></thead>
+      <table className="w-full min-w-[820px] text-left text-sm">
+        <thead className="text-[#455c7d]"><tr><th className="py-2 pr-3">Applicant</th><th className="py-2 pr-3">Role</th><th className="py-2 pr-3">Assessment</th><th className="py-2 pr-3">Invited</th><th className="py-2 pr-3">{completed ? 'Completed' : 'Deadline'}</th>{completed && <><th className="py-2 pr-3">Score</th><th className="py-2 pr-3">Decision</th><th className="py-2">Review</th></>}</tr></thead>
         <tbody>{rows.map(row => {
           const expired = !completed && new Date(row.deadlineAt).getTime() < generatedAt
-          return <tr key={row.id} className="border-t border-[#ded8ca]"><td className="py-3 pr-3"><p className="font-semibold text-[#101b30]">{row.name}</p><p className="text-[#455c7d]">{row.email}</p></td><td className="py-3 pr-3">{row.role}</td><td className="py-3 pr-3">{completed ? <Link href={`/admin/assessments/${row.assessmentId}/responses`} className="font-medium text-primary underline-offset-2 hover:underline">{row.assessmentTitle}</Link> : row.assessmentTitle}</td><td className="py-3 pr-3">{formatDate(row.invitedAt)}</td><td className="py-3 pr-3">{completed ? formatDate(row.completedAt) : <span className={expired ? 'font-semibold text-[#9a3412]' : ''}>{formatDate(row.deadlineAt)}{expired ? ' (expired)' : ''}</span>}</td>{completed && <><td className="py-3 pr-3">{row.score ? <span className="font-semibold text-[#101b30]">{row.score.percentage}% <span className="font-normal text-[#455c7d]">({row.score.correct}/{row.score.total})</span></span> : '-'}</td><td className="py-3">{row.submissionId ? <Link href={`/admin/candidates/${row.submissionId}`} className="inline-flex h-9 items-center rounded-lg bg-[#f47700] px-3 text-sm font-semibold text-white">Issue offer letter</Link> : <span className="text-[#7890ad]">Unavailable</span>}</td></>}</tr>
+          const decisionPending = !row.decisionStatus || row.decisionStatus === 'pending'
+          return <tr key={row.id} className="border-t border-[#ded8ca]"><td className="py-3 pr-3"><p className="font-semibold text-[#101b30]">{row.name}</p><p className="text-[#455c7d]">{row.email}</p></td><td className="py-3 pr-3">{row.role}</td><td className="py-3 pr-3">{completed ? <Link href={`/admin/assessments/${row.assessmentId}/responses`} className="font-medium text-primary underline-offset-2 hover:underline">{row.assessmentTitle}</Link> : row.assessmentTitle}</td><td className="py-3 pr-3">{formatDate(row.invitedAt)}</td><td className="py-3 pr-3">{completed ? formatDate(row.completedAt) : <span className={expired ? 'font-semibold text-[#9a3412]' : ''}>{formatDate(row.deadlineAt)}{expired ? ' (expired)' : ''}</span>}</td>{completed && <><td className="py-3 pr-3">{row.score ? <span className="font-semibold text-[#101b30]">{row.score.percentage}% <span className="font-normal text-[#455c7d]">({row.score.correct}/{row.score.total})</span></span> : '-'}</td><td className="py-3 pr-3"><span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${decisionPending ? 'bg-[#fff1e0] text-[#c25e00]' : row.decisionStatus === 'passed' ? 'bg-[#eaf4ed] text-[#28704d]' : 'bg-[#fdecea] text-[#b42318]'}`}>{decisionPending ? 'Pending decision' : row.decisionStatus === 'passed' ? 'Passed' : 'Not passed'}</span></td><td className="py-3">{row.submissionId ? <Link href={`/admin/candidates/${row.submissionId}`} className={`inline-flex h-9 items-center rounded-lg px-3 text-sm font-semibold text-white ${decisionPending ? 'bg-[#f47700]' : 'bg-[#455c7d]'}`}>{pendingDecision ? 'Review & decide' : decisionPending ? 'Review decision' : 'Review candidate'}</Link> : <span className="text-[#7890ad]">Unavailable</span>}</td></>}</tr>
         })}</tbody>
       </table>
     </div>
