@@ -11,14 +11,18 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
 
   const { id } = await params
   const admin = createAdminClient()
+  const deleteBefore = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
   const { data: candidate, error: candidateError } = await admin
     .from('assessment_submissions')
-    .select('id')
+    .select('id,offer_sent_at')
     .eq('id', id)
     .eq('offer_status', 'sent')
     .maybeSingle()
   if (candidateError) return NextResponse.json({ error: 'Could not verify the offer.' }, { status: 500 })
   if (!candidate) return NextResponse.json({ error: 'Sent offer not found.' }, { status: 404 })
+  if (!candidate.offer_sent_at || new Date(candidate.offer_sent_at).getTime() >= Date.parse(deleteBefore)) {
+    return NextResponse.json({ error: 'Offers can only be deleted once they are older than seven days.' }, { status: 409 })
+  }
 
   const { error: checklistError } = await admin
     .from('offer_document_submissions')
@@ -49,6 +53,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     })
     .eq('id', id)
     .eq('offer_status', 'sent')
+    .lt('offer_sent_at', deleteBefore)
     .select('id')
     .maybeSingle()
   if (updateError) return NextResponse.json({ error: 'Could not remove the offer details. Retry the deletion.' }, { status: 500 })

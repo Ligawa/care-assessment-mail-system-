@@ -12,17 +12,19 @@ type Applicant = {
   id: string
   fullName: string
   email: string
-  passedAt: string | null
+  completedAt: string | null
   jobTitle: string | null
   reference: string | null
   salary: string
   sentAt: string
   acceptanceDeadline: string
   status: ApplicantStatus
+  canDelete: boolean
+  deleteAvailableOn: string | null
 }
 
 const filters: { key: FilterStatus; label: string }[] = [
-  { key: 'all', label: 'All passed applicants' },
+  { key: 'all', label: 'All completed applicants' },
   { key: 'awaiting', label: 'Offer not received' },
   { key: 'received', label: 'Offer received' },
   { key: 'attention', label: 'Needs attention' },
@@ -34,7 +36,7 @@ const statusLabel: Record<ApplicantStatus, string> = {
   failed: 'Failed',
   generating: 'Generating',
 }
-const passedDateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
+const completedDateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
 
 function matchesFilter(applicant: Applicant, filter: FilterStatus) {
   if (filter === 'all') return true
@@ -78,8 +80,8 @@ export default function OfferApplicantDirectory({ applicants }: { applicants: Ap
     const query = search.trim().toLowerCase()
     return [...applicants]
       .sort((left, right) => {
-        const leftDate = left.passedAt ? new Date(left.passedAt).getTime() : Number.NEGATIVE_INFINITY
-        const rightDate = right.passedAt ? new Date(right.passedAt).getTime() : Number.NEGATIVE_INFINITY
+        const leftDate = left.completedAt ? new Date(left.completedAt).getTime() : Number.NEGATIVE_INFINITY
+        const rightDate = right.completedAt ? new Date(right.completedAt).getTime() : Number.NEGATIVE_INFINITY
         return rightDate - leftDate || left.fullName.localeCompare(right.fullName)
       })
       .filter(applicant => {
@@ -95,7 +97,7 @@ export default function OfferApplicantDirectory({ applicants }: { applicants: Ap
       <div className="flex flex-col gap-4 border-b border-[#ded8ca] p-5">
         <div>
           <h2 className="text-xl font-semibold text-[#101b30]">Offer applicants</h2>
-          <p className="mt-1 text-sm text-[#455c7d]">Passed applicants are sorted by the date they were marked as passed, newest first. Filter by whether an offer was received.</p>
+          <p className="mt-1 text-sm text-[#455c7d]">Applicants who completed an assessment are sorted by completion date, newest first. Filter by whether an offer was received.</p>
         </div>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter offer applicants">
@@ -131,7 +133,7 @@ export default function OfferApplicantDirectory({ applicants }: { applicants: Ap
       {applicants.length === 0 ? (
         <div className="flex flex-col items-center gap-3 p-12 text-center text-[#455c7d]">
           <FileText className="size-8 text-[#f47700]" aria-hidden="true" />
-          <p>No passed applicants with completed assessments are waiting for an offer or have received one yet.</p>
+          <p>No applicants with completed assessments are waiting for an offer or have received one yet.</p>
         </div>
       ) : visibleApplicants.length === 0 ? (
         <p className="p-8 text-center text-sm text-[#455c7d]">No applicants match this filter. Try another status or search term.</p>
@@ -141,7 +143,7 @@ export default function OfferApplicantDirectory({ applicants }: { applicants: Ap
             <thead className="border-b border-[#ded8ca] text-[#455c7d]">
               <tr>
                 <th className="px-5 py-4 font-semibold">Applicant</th>
-                <th className="px-5 py-4 font-semibold">Passed on</th>
+                <th className="px-5 py-4 font-semibold">Assessment completed</th>
                 <th className="px-5 py-4 font-semibold">Role</th>
                 <th className="px-5 py-4 font-semibold">Reference</th>
                 <th className="px-5 py-4 font-semibold">Salary (USD/month)</th>
@@ -158,7 +160,7 @@ export default function OfferApplicantDirectory({ applicants }: { applicants: Ap
                     <Link href={`/admin/candidates/${applicant.id}`} className="font-semibold text-[#101b30] hover:text-[#f47700]">{applicant.fullName}</Link>
                     <p className="text-xs text-[#455c7d]">{applicant.email}</p>
                   </td>
-                  <td className="px-5 py-4 text-[#455c7d]">{applicant.passedAt ? passedDateFormat.format(new Date(applicant.passedAt)) : '—'}</td>
+                  <td className="px-5 py-4 text-[#455c7d]">{applicant.completedAt ? completedDateFormat.format(new Date(applicant.completedAt)) : '—'}</td>
                   <td className="px-5 py-4 text-[#101b30]">{applicant.jobTitle ?? '—'}</td>
                   <td className="px-5 py-4 font-mono text-xs text-[#455c7d]">{applicant.reference ?? '—'}</td>
                   <td className="px-5 py-4 text-[#101b30]">{applicant.salary}</td>
@@ -171,7 +173,7 @@ export default function OfferApplicantDirectory({ applicants }: { applicants: Ap
                     {applicant.status === 'failed' && <p className="mt-1 text-xs text-[#455c7d]">Previous attempt failed</p>}
                   </td>
                   <td className="px-5 py-4 text-right">
-                    {applicant.status === 'sent' && <div className="flex items-center justify-end gap-2"><a href={`/api/admin/candidates/${applicant.id}/offer-pdf`} className="inline-flex items-center gap-2 rounded-xl border border-[#ded8ca] px-3 py-2 font-semibold text-[#101b30] transition hover:border-[#f47700] hover:text-[#f47700]"><Download className="size-4" aria-hidden="true" />PDF</a><button type="button" onClick={() => deleteOffer(applicant)} disabled={deletingId !== null} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-3 py-2 font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-wait disabled:opacity-60" aria-label={`Delete old offer for ${applicant.fullName}`}>{deletingId === applicant.id ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Trash2 className="size-4" aria-hidden="true" />}{deletingId === applicant.id ? 'Deleting…' : 'Delete old offer'}</button></div>}
+                    {applicant.status === 'sent' && <div className="flex flex-col items-end gap-2"><div className="flex items-center gap-2"><a href={`/api/admin/candidates/${applicant.id}/offer-pdf`} className="inline-flex items-center gap-2 rounded-xl border border-[#ded8ca] px-3 py-2 font-semibold text-[#101b30] transition hover:border-[#f47700] hover:text-[#f47700]"><Download className="size-4" aria-hidden="true" />PDF</a>{applicant.canDelete && <button type="button" onClick={() => deleteOffer(applicant)} disabled={deletingId !== null} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-3 py-2 font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-wait disabled:opacity-60" aria-label={`Delete old offer for ${applicant.fullName}`}>{deletingId === applicant.id ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Trash2 className="size-4" aria-hidden="true" />}{deletingId === applicant.id ? 'Deleting…' : 'Delete old offer'}</button>}</div>{!applicant.canDelete && applicant.deleteAvailableOn && <span className="text-xs text-[#455c7d]">Delete available after {applicant.deleteAvailableOn} UTC</span>}</div>}
                     {(applicant.status === 'ready' || applicant.status === 'failed') && <Link href={`/admin/candidates/${applicant.id}#offer-form`} className="inline-flex items-center gap-2 rounded-xl bg-[#f47700] px-3 py-2 font-semibold text-white transition hover:opacity-90"><FileText className="size-4" aria-hidden="true" />{applicant.status === 'failed' ? 'Retry offer' : 'Issue offer'}</Link>}
                     {applicant.status === 'generating' && <span className="text-xs text-[#455c7d]">Offer in progress</span>}
                   </td>

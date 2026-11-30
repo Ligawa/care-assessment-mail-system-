@@ -20,7 +20,6 @@ export async function POST(request: Request) {
 
   const { data: candidate } = await supabase.from('assessment_submissions').select('id,full_name,email,decision_status,offer_status,offer_request_key').eq('id', input.submissionId).maybeSingle()
   if (!candidate) return NextResponse.json({ error: 'Candidate not found.' }, { status: 404 })
-  if (candidate.decision_status !== 'passed') return NextResponse.json({ error: 'Offers can only be issued to applicants who completed and passed their assessment.' }, { status: 400 })
   const { data: completedInvite } = await supabase.from('assessment_invites').select('id').eq('submission_id', candidate.id).eq('status', 'completed').maybeSingle()
   if (!completedInvite) return NextResponse.json({ error: 'Offers can only be issued to applicants who completed their invited skills assessment.' }, { status: 400 })
 
