@@ -33,6 +33,7 @@ type CallRecord = {
 }
 
 type Candidate = { id: string; candidate_name: string | null; candidate_email: string | null; role: string; status: string; created_at: string }
+type CallDiagnostics = { hasAudio: boolean; hasUserAudio: boolean; hasResponseAudio: boolean; terminationReason: string | null; error: string | null; warnings: string[] }
 
 export default function CallCenter({ initialCalls, candidates, initialGuardrailsApplied, providerConfigured, providerError: initialProviderError, retentionDays: initialRetentionDays, recordingEnabled: initialRecordingEnabled }: { initialCalls: CallRecord[]; candidates: Candidate[]; initialGuardrailsApplied: boolean; providerConfigured: boolean; providerError: string; retentionDays: number | null; recordingEnabled: boolean }) {
   const [calls, setCalls] = useState(initialCalls)
@@ -48,6 +49,7 @@ export default function CallCenter({ initialCalls, candidates, initialGuardrails
   const [syncBusy, setSyncBusy] = useState(false)
   const [guardrailBusy, setGuardrailBusy] = useState(false)
   const [activeTranscript, setActiveTranscript] = useState<string | null>(null)
+  const [callDiagnostics, setCallDiagnostics] = useState<Record<string, CallDiagnostics>>({})
   const [agentError, setAgentError] = useState(initialProviderError)
   const [providerError, setProviderError] = useState('')
   const [notice, setNotice] = useState<{ message: string; error: boolean } | null>(null)
@@ -154,6 +156,7 @@ export default function CallCenter({ initialCalls, candidates, initialGuardrails
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Unable to load transcript.')
       setCalls(current => current.map(item => item.id === call.id ? data.call : item))
+      if (data.diagnostics) setCallDiagnostics(current => ({ ...current, [call.id]: data.diagnostics }))
     } catch (error) {
       setNotice({ message: error instanceof Error ? error.message : 'Unable to load transcript.', error: true })
       setActiveTranscript(null)
@@ -198,7 +201,7 @@ export default function CallCenter({ initialCalls, candidates, initialGuardrails
               {call.summary && <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">{call.summary}</p>}
               {call.error_message && <p className="mt-3 text-sm text-destructive">{call.error_message}</p>}
               {call.conversation_id && <button type="button" aria-expanded={activeTranscript === call.id} onClick={() => loadTranscript(call)} className="mt-4 inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-muted"><MessageSquareText aria-hidden="true" className="size-4" />{activeTranscript === call.id ? 'Hide transcript' : 'View transcript'}<ChevronDown aria-hidden="true" className={`size-4 transition-transform ${activeTranscript === call.id ? 'rotate-180' : ''}`} /></button>}
-              {activeTranscript === call.id && <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-muted/60 p-4" aria-label="Call transcript">{call.transcript.length ? call.transcript.map((turn, index) => <div key={`${call.id}-${index}`} className="grid grid-cols-[72px_1fr] gap-3 text-sm leading-6"><span className="font-semibold capitalize text-primary">{turn.role === 'user' ? 'Candidate' : 'Agent'}</span><p className="whitespace-pre-wrap text-foreground">{turn.message || '—'}</p></div>) : <p className="text-sm text-muted-foreground">Transcript is not available yet.</p>}</div>}
+              {activeTranscript === call.id && <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-muted/60 p-4" aria-label="Call transcript">{callDiagnostics[call.id] && <div className="rounded-xl border border-border bg-background p-3 text-xs leading-5"><p className="font-semibold">Call diagnostics</p><p>Agent audio: {callDiagnostics[call.id].hasResponseAudio ? 'generated' : 'not detected'} · Caller audio: {callDiagnostics[call.id].hasUserAudio ? 'detected' : 'not detected'}</p>{callDiagnostics[call.id].terminationReason && <p>Ended: {callDiagnostics[call.id].terminationReason}</p>}{callDiagnostics[call.id].error && <p className="text-destructive">Provider: {callDiagnostics[call.id].error}</p>}{callDiagnostics[call.id].warnings.map((warning, index) => <p key={`${call.id}-warning-${index}`}>Warning: {warning}</p>)}</div>}{call.transcript.length ? call.transcript.map((turn, index) => <div key={`${call.id}-${index}`} className="grid grid-cols-[72px_1fr] gap-3 text-sm leading-6"><span className="font-semibold capitalize text-primary">{turn.role === 'user' ? 'Candidate' : 'Agent'}</span><p className="whitespace-pre-wrap text-foreground">{turn.message || '—'}</p></div>) : <p className="text-sm text-muted-foreground">Transcript is not available yet.</p>}</div>}
             </article>)}
             {calls.length === 0 && <div className="px-6 py-14 text-center"><div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground"><Phone aria-hidden="true" /></div><h3 className="mt-4 font-semibold">No calls synced yet</h3><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">Use “Sync call history” to import inbound calls, or place an outbound call from this page.</p></div>}
           </div>

@@ -8,7 +8,7 @@ function createReferenceToolConfig(requestUrl: string) {
   return {
     type: 'webhook',
     name: CALL_REFERENCE_TOOL_NAME,
-    description: 'Verifies CARE application references, job contract/offer references, and whether a published vacancy reference is currently active. For applications and job contract/offer references, provide the exact reference plus the candidate email or full name. Vacancy references can be checked without candidate identity. Never say a reference is genuine unless verified is true; for vacancies, only report whether the vacancy is published.',
+    description: 'Verifies published vacancy references, application receipt and progress (document, interview, and skills-assessment statuses), and offer status. For application and offer references, provide the exact reference plus the candidate email or full name. Vacancy references can be checked without candidate identity. Never claim a reference or status is verified unless verified is true.',
     response_timeout_secs: 20,
     api_schema: {
       url: new URL('/api/calls/verify-reference', requestUrl).toString(),

@@ -37,5 +37,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ con
   }
   const { data: updated, error: updateError } = await admin.from('interview_phone_calls').update(patch).eq('id', call.id).select('*').single()
   if (updateError) return NextResponse.json({ error: 'Unable to save the refreshed call details.' }, { status: 500 })
-  return NextResponse.json({ call: updated })
+  const providerError = detail.metadata?.error
+  const diagnostics = {
+    hasAudio: detail.has_audio === true,
+    hasUserAudio: detail.has_user_audio === true,
+    hasResponseAudio: detail.has_response_audio === true,
+    terminationReason: typeof detail.metadata?.termination_reason === 'string' ? detail.metadata.termination_reason : null,
+    error: typeof providerError === 'string' ? providerError : typeof providerError?.message === 'string' ? providerError.message : null,
+    warnings: Array.isArray(detail.metadata?.warnings) ? detail.metadata.warnings.filter((warning: unknown): warning is string => typeof warning === 'string') : [],
+  }
+  return NextResponse.json({ call: updated, diagnostics })
 }

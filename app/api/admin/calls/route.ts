@@ -90,6 +90,7 @@ export async function POST(request: Request) {
     if (input.candidateEmail && session.candidate_email?.toLowerCase() !== input.candidateEmail.toLowerCase()) return NextResponse.json({ error: 'Candidate details do not match the selected interview.' }, { status: 400 })
   }
 
+  const firstName = input.candidateName.trim().split(/\s+/)[0] || 'the intended recipient'
   const response = await fetch('https://api.elevenlabs.io/v1/convai/twilio/outbound-call', {
     method: 'POST',
     headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY, 'Content-Type': 'application/json' },
@@ -106,7 +107,7 @@ export async function POST(request: Request) {
             max_duration_seconds: 600,
           },
           agent: {
-            first_message: `Hello, I'm George, an AI Human Resources Assistant with CARE International. I'm calling about a recruitment matter. May I speak with ${input.candidateName.trim().split(/\s+/)[0] || 'the person this call is intended for'}? I'll explain the specific reason once I confirm I'm speaking with the right person.`,
+            first_message: `Hello, this is George, CARE International's AI HR assistant. May I speak with ${firstName}?`,
           },
         },
         dynamic_variables: {
@@ -120,9 +121,10 @@ export async function POST(request: Request) {
     cache: 'no-store',
   })
   const result = await response.json().catch(() => ({}))
-  if (!response.ok) return NextResponse.json({ error: getElevenLabsErrorMessage(result, 'ElevenLabs could not start the call.') }, { status: response.status >= 500 ? 502 : response.status })
+  if (!response.ok || result.success === false) return NextResponse.json({ error: getElevenLabsErrorMessage(result, 'ElevenLabs could not start the call.') }, { status: response.status >= 400 && response.status < 500 ? response.status : 502 })
 
   const conversationId = result.conversation_id
+  const callSid = typeof result.callSid === 'string' ? result.callSid : null
   const { data: call, error } = await admin.from('interview_phone_calls').insert({
     conversation_id: typeof conversationId === 'string' ? conversationId : null,
     interview_session_id: input.interviewSessionId || null,
@@ -134,7 +136,10 @@ export async function POST(request: Request) {
     role: input.role || null,
     created_by: user.id,
     started_at: new Date().toISOString(),
+    error_message: typeof conversationId === 'string'
+      ? null
+      : `No conversation ID returned by ElevenLabs${callSid ? `. Provider call SID: ${callSid}` : ''}.`,
   }).select('id,conversation_id,interview_session_id,direction,status,candidate_name,candidate_email,phone_number,role,transcript,summary,outcome,duration_seconds,started_at,ended_at,created_at,error_message').single()
-  if (error) return NextResponse.json({ error: 'The call was started, but its record could not be saved. Refresh call history to sync it from ElevenLabs.' }, { status: 502 })
+  if (error) return NextResponse.json({ error: `The call was started, but its record could not be saved. Refresh call history to sync it from ElevenLabs.${callSid ? ` Provider call SID: ${callSid}.` : ''}` }, { status: 502 })
   return NextResponse.json({ call })
 }
