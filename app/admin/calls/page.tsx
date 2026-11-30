@@ -42,7 +42,8 @@ export default async function CallCenterPage() {
         const turnConfig = agent.conversation_config?.turn
         const backgroundVoiceDetectionEnabled = agent.conversation_config?.vad?.background_voice_detection === CALL_BACKGROUND_VOICE_DETECTION
         const patientTurnTakingEnabled = turnConfig?.turn_eagerness === CALL_TURN_EAGERNESS
-        guardrailsApplied = typeof prompt === 'string' && prompt.includes(CALL_GUARDRAILS_MARKER) && prompt.includes(CALL_GUARDRAILS_VERSION_MARKER) && prompt.includes(CALL_INBOUND_MENU_MARKER) && prompt.includes(CALL_REFERENCE_TOOL_NAME) && agentConfig?.first_message === CALL_AGENT_FIRST_MESSAGE && recordingEnabled && backgroundVoiceDetectionEnabled && patientTurnTakingEnabled
+        const firstMessageOverrideEnabled = agent.platform_settings?.overrides?.conversation_config_override?.agent?.first_message === true
+        guardrailsApplied = typeof prompt === 'string' && prompt.includes(CALL_GUARDRAILS_MARKER) && prompt.includes(CALL_GUARDRAILS_VERSION_MARKER) && prompt.includes(CALL_INBOUND_MENU_MARKER) && prompt.includes(CALL_REFERENCE_TOOL_NAME) && agentConfig?.first_message === CALL_AGENT_FIRST_MESSAGE && recordingEnabled && backgroundVoiceDetectionEnabled && patientTurnTakingEnabled && firstMessageOverrideEnabled
         const configuredRetention = agent.platform_settings?.privacy?.retention_days
         retentionDays = typeof configuredRetention === 'number' ? configuredRetention : null
       }

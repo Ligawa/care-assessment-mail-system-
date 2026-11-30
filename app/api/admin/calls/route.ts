@@ -78,8 +78,9 @@ export async function POST(request: Request) {
   const prompt = agentConfig?.prompt?.prompt
   const patientTurnTakingEnabled = agent.conversation_config?.turn?.turn_eagerness === CALL_TURN_EAGERNESS
   const backgroundVoiceDetectionEnabled = agent.conversation_config?.vad?.background_voice_detection === CALL_BACKGROUND_VOICE_DETECTION
-  if (!agentResponse.ok || typeof prompt !== 'string' || !prompt.includes(CALL_GUARDRAILS_MARKER) || !prompt.includes(CALL_GUARDRAILS_VERSION_MARKER) || !prompt.includes(CALL_INBOUND_MENU_MARKER) || !prompt.includes(CALL_REFERENCE_TOOL_NAME) || agentConfig?.first_message !== CALL_AGENT_FIRST_MESSAGE || agent.platform_settings?.privacy?.record_voice !== true || !patientTurnTakingEnabled || !backgroundVoiceDetectionEnabled) {
-    return NextResponse.json({ error: 'Apply the required AI interview guardrails, noise filtering, patient turn-taking, and recording settings before placing a call.' }, { status: 409 })
+  const firstMessageOverrideEnabled = agent.platform_settings?.overrides?.conversation_config_override?.agent?.first_message === true
+  if (!agentResponse.ok || typeof prompt !== 'string' || !prompt.includes(CALL_GUARDRAILS_MARKER) || !prompt.includes(CALL_GUARDRAILS_VERSION_MARKER) || !prompt.includes(CALL_INBOUND_MENU_MARKER) || !prompt.includes(CALL_REFERENCE_TOOL_NAME) || agentConfig?.first_message !== CALL_AGENT_FIRST_MESSAGE || agent.platform_settings?.privacy?.record_voice !== true || !patientTurnTakingEnabled || !backgroundVoiceDetectionEnabled || !firstMessageOverrideEnabled) {
+    return NextResponse.json({ error: 'Apply the required call guardrails, outbound greeting override, noise filtering, patient turn-taking, and recording settings before placing a call.' }, { status: 409 })
   }
 
   const input = parsed.data
