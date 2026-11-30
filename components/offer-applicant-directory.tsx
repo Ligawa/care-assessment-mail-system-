@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { Download, FileText, Search } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { Download, FileText, LoaderCircle, Search, Trash2 } from 'lucide-react'
 
 type ApplicantStatus = 'ready' | 'sent' | 'failed' | 'generating'
 type FilterStatus = 'all' | 'awaiting' | 'received' | 'attention'
@@ -43,8 +44,28 @@ function matchesFilter(applicant: Applicant, filter: FilterStatus) {
 }
 
 export default function OfferApplicantDirectory({ applicants }: { applicants: Applicant[] }) {
+  const router = useRouter()
   const [filter, setFilter] = useState<FilterStatus>('all')
   const [search, setSearch] = useState('')
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
+
+  async function deleteOffer(applicant: Applicant) {
+    if (!window.confirm(`Permanently delete the sent offer letter for ${applicant.fullName}? This cannot recall the email already delivered. The offer details and document checklist will be removed; the candidate's assessment record will remain.`)) return
+    setDeletingId(applicant.id)
+    setMessage(null)
+    try {
+      const response = await fetch(`/api/admin/candidates/${applicant.id}/offer`, { method: 'DELETE' })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Could not delete the offer.')
+      setMessage({ text: `Offer letter deleted for ${applicant.fullName}. The candidate's assessment record remains.`, error: false })
+      router.refresh()
+    } catch (error) {
+      setMessage({ text: error instanceof Error ? error.message : 'Could not delete the offer.', error: true })
+    } finally {
+      setDeletingId(null)
+    }
+  }
 
   const counts = useMemo(() => ({
     all: applicants.length,
@@ -150,7 +171,7 @@ export default function OfferApplicantDirectory({ applicants }: { applicants: Ap
                     {applicant.status === 'failed' && <p className="mt-1 text-xs text-[#455c7d]">Previous attempt failed</p>}
                   </td>
                   <td className="px-5 py-4 text-right">
-                    {applicant.status === 'sent' && <a href={`/api/admin/candidates/${applicant.id}/offer-pdf`} className="inline-flex items-center gap-2 rounded-xl border border-[#ded8ca] px-3 py-2 font-semibold text-[#101b30] transition hover:border-[#f47700] hover:text-[#f47700]"><Download className="size-4" aria-hidden="true" />PDF</a>}
+                    {applicant.status === 'sent' && <div className="flex items-center justify-end gap-2"><a href={`/api/admin/candidates/${applicant.id}/offer-pdf`} className="inline-flex items-center gap-2 rounded-xl border border-[#ded8ca] px-3 py-2 font-semibold text-[#101b30] transition hover:border-[#f47700] hover:text-[#f47700]"><Download className="size-4" aria-hidden="true" />PDF</a><button type="button" onClick={() => deleteOffer(applicant)} disabled={deletingId !== null} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-3 py-2 font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-wait disabled:opacity-60" aria-label={`Delete old offer for ${applicant.fullName}`}>{deletingId === applicant.id ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Trash2 className="size-4" aria-hidden="true" />}{deletingId === applicant.id ? 'Deleting…' : 'Delete old offer'}</button></div>}
                     {(applicant.status === 'ready' || applicant.status === 'failed') && <Link href={`/admin/candidates/${applicant.id}#offer-form`} className="inline-flex items-center gap-2 rounded-xl bg-[#f47700] px-3 py-2 font-semibold text-white transition hover:opacity-90"><FileText className="size-4" aria-hidden="true" />{applicant.status === 'failed' ? 'Retry offer' : 'Issue offer'}</Link>}
                     {applicant.status === 'generating' && <span className="text-xs text-[#455c7d]">Offer in progress</span>}
                   </td>
@@ -163,6 +184,7 @@ export default function OfferApplicantDirectory({ applicants }: { applicants: Ap
       <p className="border-t border-[#ded8ca] px-5 py-3 text-xs text-[#455c7d]" aria-live="polite">
         Showing {visibleApplicants.length} of {applicants.length} applicants
       </p>
+      {message && <p role={message.error ? 'alert' : 'status'} className={`px-5 pb-4 text-sm font-semibold ${message.error ? 'text-red-700' : 'text-[#28704d]'}`}>{message.text}</p>}
     </section>
   )
 }
