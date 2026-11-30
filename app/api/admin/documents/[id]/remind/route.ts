@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { documentReminderEmail, formatDeadline, resolveReminderDeadline } from '@/lib/reminder-emails'
 import { deleteDocumentPortal } from '@/lib/delete-document-portal'
+import { hasSubmittedDocuments } from '@/lib/document-reminders'
 
 export async function POST(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await createClient()
@@ -14,6 +15,7 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
   const supabase = createAdminClient()
   const { data: portal } = await supabase.from('applicant_document_portals').select('id,applicant_name,applicant_email,role,status,deadline_at,reminder_count').eq('id', id).maybeSingle()
   if (!portal) return NextResponse.json({ error: 'Applicant portal not found.' }, { status: 404 })
+  if (hasSubmittedDocuments(portal.status)) return NextResponse.json({ error: 'Document reminders are not sent after an applicant has submitted documents.' }, { status: 409 })
   if ((portal.reminder_count || 0) >= 2) {
     try {
       const deletedFiles = await deleteDocumentPortal(supabase, id)

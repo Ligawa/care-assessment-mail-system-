@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { BETWEEN_EMAILS_DELAY_MS, sendWithRetry, wait } from '@/lib/email-delivery'
 import { documentReminderEmail, formatDeadline, resolveReminderDeadline } from '@/lib/reminder-emails'
 import { deleteDocumentPortal } from '@/lib/delete-document-portal'
+import { hasSubmittedDocuments } from '@/lib/document-reminders'
 
 export const maxDuration = 300
 
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
   if (!process.env.RESEND_API_KEY) return NextResponse.json({ error: 'Email service is not configured.' }, { status: 500 })
 
   const supabase = createAdminClient()
-  const { data: portals, error } = await supabase.from('applicant_document_portals').select('id,applicant_email,role,status,deadline_at,reminder_count').in('id', parsed.data.portalIds).neq('status', 'documents_received')
+  const { data: portals, error } = await supabase.from('applicant_document_portals').select('id,applicant_email,role,status,deadline_at,reminder_count').in('id', parsed.data.portalIds)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   const resend = new Resend(process.env.RESEND_API_KEY)
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
   const cleanupFailed: string[] = []
   let sent = 0
   let deleted = 0
-  const list = portals || []
+  const list = (portals || []).filter(portal => !hasSubmittedDocuments(portal.status))
   for (let index = 0; index < list.length; index += 1) {
     const portal = list[index]
     const email = portal.applicant_email.toLowerCase()

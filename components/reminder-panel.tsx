@@ -45,7 +45,7 @@ export default function ReminderPanel({ documents, interviews, showInterviews = 
     <h2 className="text-xl font-semibold text-[#101b30]">{title}</h2>
     <p className="mt-1 text-sm leading-6 text-[#455c7d]">{description}</p>
     <div className={`mt-5 grid gap-4 ${showInterviews ? 'lg:grid-cols-2' : ''}`}>
-      <ReminderList title="Document reminders" description="Applicants who have not submitted, or have only partially submitted, their documents." items={documents} endpoint="/api/admin/documents/remind" idKey="portalIds" emptyText="Every applicant has submitted their documents." />
+      <ReminderList title="Document reminders" description="Applicants who have not submitted any documents." items={documents} endpoint="/api/admin/documents/remind" idKey="portalIds" emptyText="Every applicant has submitted documents." />
       {showInterviews && <ReminderList title="Interview reminders" description="Candidates who were invited to the AI-powered interview but have not completed it." items={interviews} endpoint="/api/admin/interviews/remind" idKey="sessionIds" emptyText="No interviews are awaiting completion." />}
     </div>
     <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950" role="note">Important: after the second successful document reminder, the applicant&apos;s document request and uploaded files are permanently deleted.</p>

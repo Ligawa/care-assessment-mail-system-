@@ -57,7 +57,7 @@ export default function InterviewsBoard({ interviews, generatedAt }: { interview
   }, generatedAt)).length, [generatedAt, interviews])
 
   async function deleteOldInvites() {
-    if (!staleInviteCount || !window.confirm(`Permanently delete ${staleInviteCount} unstarted interview invite${staleInviteCount === 1 ? '' : 's'} older than 7 days? Started and completed interviews will be kept.`)) return
+    if (!staleInviteCount || !window.confirm(`Permanently delete ${staleInviteCount} unstarted interview invite${staleInviteCount === 1 ? '' : 's'} older than 3 days? Started and completed interviews will be kept.`)) return
     setCleanupBusy(true)
     setCleanupMessage(null)
     try {

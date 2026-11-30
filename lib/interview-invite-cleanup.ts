@@ -1,4 +1,4 @@
-export const STALE_INTERVIEW_INVITE_DAYS = 7
+export const STALE_INTERVIEW_INVITE_DAYS = 3
 
 type InterviewInvite = {
   status: string
