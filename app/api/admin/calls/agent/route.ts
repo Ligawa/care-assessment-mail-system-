@@ -76,8 +76,9 @@ export async function GET() {
   const turnConfig = agent.conversation_config?.turn
   const backgroundVoiceDetectionEnabled = agent.conversation_config?.vad?.background_voice_detection === CALL_BACKGROUND_VOICE_DETECTION
   const patientTurnTakingEnabled = turnConfig?.turn_eagerness === CALL_TURN_EAGERNESS
-  const guardrailsApplied = typeof prompt === 'string' && prompt.includes(CALL_GUARDRAILS_MARKER) && prompt.includes(CALL_GUARDRAILS_VERSION_MARKER) && prompt.includes(CALL_INBOUND_MENU_MARKER) && agentConfig?.first_message === CALL_AGENT_FIRST_MESSAGE && recordingEnabled && referenceToolConfigured && backgroundVoiceDetectionEnabled && patientTurnTakingEnabled
-  return NextResponse.json({ name: agent.name || CALL_AGENT_NAME, guardrailsApplied, recordingEnabled, referenceToolConfigured, backgroundVoiceDetectionEnabled, patientTurnTakingEnabled, phoneNumber: '+15722124506' })
+  const firstMessageOverrideEnabled = agent.platform_settings?.overrides?.conversation_config_override?.agent?.first_message === true
+  const guardrailsApplied = typeof prompt === 'string' && prompt.includes(CALL_GUARDRAILS_MARKER) && prompt.includes(CALL_GUARDRAILS_VERSION_MARKER) && prompt.includes(CALL_INBOUND_MENU_MARKER) && agentConfig?.first_message === CALL_AGENT_FIRST_MESSAGE && recordingEnabled && referenceToolConfigured && backgroundVoiceDetectionEnabled && patientTurnTakingEnabled && firstMessageOverrideEnabled
+  return NextResponse.json({ name: agent.name || CALL_AGENT_NAME, guardrailsApplied, recordingEnabled, referenceToolConfigured, backgroundVoiceDetectionEnabled, patientTurnTakingEnabled, firstMessageOverrideEnabled, phoneNumber: '+15722124506' })
 }
 
 export async function POST(request: Request) {
@@ -93,7 +94,11 @@ export async function POST(request: Request) {
   const markerIndex = currentPrompt.prompt.indexOf(CALL_GUARDRAILS_MARKER)
   const basePrompt = markerIndex === -1 ? currentPrompt.prompt.trim() : currentPrompt.prompt.slice(0, markerIndex).trimEnd()
   const prompt = `${basePrompt}\n\n${CALL_AGENT_GUARDRAILS}`
-  const privacy = current.platform_settings?.privacy ?? {}
+  const platformSettings = current.platform_settings ?? {}
+  const overrides = platformSettings.overrides ?? {}
+  const conversationConfigOverride = overrides.conversation_config_override ?? {}
+  const agentConfigOverride = conversationConfigOverride.agent ?? {}
+  const privacy = platformSettings.privacy ?? {}
   const toolConfig = createReferenceToolConfig(request.url)
   const toolIds = Array.isArray(currentPrompt.tool_ids) ? currentPrompt.tool_ids.filter((id: unknown): id is string => typeof id === 'string') : []
   let referenceToolId: string
@@ -122,7 +127,14 @@ export async function POST(request: Request) {
         agent: { ...currentAgent, first_message: CALL_AGENT_FIRST_MESSAGE, prompt: promptConfig },
       },
       platform_settings: {
-        ...current.platform_settings,
+        ...platformSettings,
+        overrides: {
+          ...overrides,
+          conversation_config_override: {
+            ...conversationConfigOverride,
+            agent: { ...agentConfigOverride, first_message: true },
+          },
+        },
         privacy: { ...privacy, record_voice: true, retention_days: CALL_RETENTION_DAYS, apply_to_existing_conversations: true },
       },
     }),
@@ -132,5 +144,5 @@ export async function POST(request: Request) {
     const error = await updateResponse.json().catch(() => ({}))
     return NextResponse.json({ error: getElevenLabsErrorMessage(error, 'Unable to update the ElevenLabs agent and retention policy.') }, { status: 502 })
   }
-  return NextResponse.json({ guardrailsApplied: true, recordingEnabled: true, backgroundVoiceDetectionEnabled: CALL_BACKGROUND_VOICE_DETECTION, patientTurnTakingEnabled: true, retentionDays: CALL_RETENTION_DAYS, message: `Call verification is available; background-voice filtering and patient turn-taking are enabled; recording and ${CALL_RETENTION_DAYS}-day retention are active.` })
+  return NextResponse.json({ guardrailsApplied: true, recordingEnabled: true, backgroundVoiceDetectionEnabled: CALL_BACKGROUND_VOICE_DETECTION, patientTurnTakingEnabled: true, firstMessageOverrideEnabled: true, retentionDays: CALL_RETENTION_DAYS, message: `Outbound greeting overrides, call verification, background-voice filtering, patient turn-taking, recording, and ${CALL_RETENTION_DAYS}-day retention are enabled.` })
 }
