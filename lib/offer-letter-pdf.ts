@@ -215,17 +215,26 @@ export async function buildOfferLetterPdf(input: OfferLetterInput) {
   }
 
   const termsTable = (rows: [string, string][]) => {
-    const rowHeight = 22
-    if (y - rows.length * rowHeight < 75) newPage()
+    // Block-format summary table: values wrap onto extra lines, never truncate.
+    const valueX = 205
+    const valueWidth = 550 - valueX - 12
+    const heights = rows.map(([, value]) => Math.max(22, wrap(value, font, 9.5, valueWidth).length * 12.5 + 10))
+    const total = heights.reduce((a, b) => a + b, 0)
+    if (y - total < 75) newPage()
     const top = y + 14
-    page.drawRectangle({ x: 48, y: top - rows.length * rowHeight, width: 502, height: rows.length * rowHeight, color: rgb(0.97, 0.97, 0.98), borderColor: rgb(0.85, 0.87, 0.9), borderWidth: 0.8 })
+    page.drawRectangle({ x: 48, y: top - total, width: 502, height: total, color: rgb(0.97, 0.97, 0.98), borderColor: rgb(0.85, 0.87, 0.9), borderWidth: 0.8 })
+    page.drawRectangle({ x: 48, y: top - total, width: 4, height: total, color: orange })
+    let rowTop = top
     rows.forEach(([key, value], index) => {
-      const rowY = top - (index + 1) * rowHeight
-      if (index > 0) page.drawLine({ start: { x: 48, y: rowY + rowHeight }, end: { x: 550, y: rowY + rowHeight }, thickness: 0.5, color: rgb(0.85, 0.87, 0.9) })
-      page.drawText(key.toUpperCase(), { x: 58, y: rowY + 8, size: 7.5, font: bold, color: muted })
-      page.drawText(value.length > 62 ? `${value.slice(0, 59)}...` : value, { x: 205, y: rowY + 7.5, size: 9.5, font: key === 'Basic salary' ? bold : font, color: key === 'Basic salary' ? navy : ink })
+      const height = heights[index]
+      if (index > 0) page.drawLine({ start: { x: 48, y: rowTop }, end: { x: 550, y: rowTop }, thickness: 0.5, color: rgb(0.85, 0.87, 0.9) })
+      page.drawText(key.toUpperCase(), { x: 58, y: rowTop - 15, size: 7.5, font: bold, color: muted })
+      const emphasise = key === 'Basic salary'
+      wrap(value, emphasise ? bold : font, 9.5, valueWidth).forEach((line, i) =>
+        page.drawText(line, { x: valueX, y: rowTop - 15 - i * 12.5, size: 9.5, font: emphasise ? bold : font, color: emphasise ? navy : ink }))
+      rowTop -= height
     })
-    y = top - rows.length * rowHeight - 18
+    y = top - total - 18
   }
 
   const isReceivables = /receivable/i.test(input.jobTitle)

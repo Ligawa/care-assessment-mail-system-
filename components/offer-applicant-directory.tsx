@@ -21,6 +21,8 @@ type Applicant = {
   status: ApplicantStatus
   canDelete: boolean
   deleteAvailableOn: string | null
+  contractStatus: string | null
+  contractReference: string | null
 }
 
 const filters: { key: FilterStatus; label: string }[] = [
@@ -139,7 +141,7 @@ export default function OfferApplicantDirectory({ applicants }: { applicants: Ap
         <p className="p-8 text-center text-sm text-[#455c7d]">No applicants match this filter. Try another status or search term.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1000px] text-left text-sm">
+          <table className="w-full min-w-[1150px] text-left text-sm">
             <thead className="border-b border-[#ded8ca] text-[#455c7d]">
               <tr>
                 <th className="px-5 py-4 font-semibold">Applicant</th>
@@ -150,6 +152,7 @@ export default function OfferApplicantDirectory({ applicants }: { applicants: Ap
                 <th className="px-5 py-4 font-semibold">Sent</th>
                 <th className="px-5 py-4 font-semibold">Accept by</th>
                 <th className="px-5 py-4 font-semibold">Status</th>
+              <th className="px-5 py-4 font-semibold">Contract</th>
                 <th className="px-5 py-4 text-right font-semibold"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
@@ -171,6 +174,23 @@ export default function OfferApplicantDirectory({ applicants }: { applicants: Ap
                       {statusLabel[applicant.status]}
                     </span>
                     {applicant.status === 'failed' && <p className="mt-1 text-xs text-[#455c7d]">Previous attempt failed</p>}
+                  </td>
+                  <td className="px-5 py-4">
+                    {applicant.contractStatus === 'sent' ? (
+                      <span className="flex flex-col items-start gap-1">
+                        <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">Contract sent</span>
+                        {applicant.contractReference && <span className="font-mono text-xs text-[#455c7d]">{applicant.contractReference}</span>}
+                        <a href={`/api/admin/candidates/${applicant.id}/contract-pdf`} className="inline-flex items-center gap-1 text-xs font-semibold text-[#101b30] hover:text-[#f47700]"><Download className="size-3.5" aria-hidden="true" />Contract PDF</a>
+                      </span>
+                    ) : applicant.contractStatus === 'failed' ? (
+                      <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Contract failed</span>
+                    ) : applicant.contractStatus === 'generating' ? (
+                      <span className="text-xs text-[#455c7d]">Contract in progress</span>
+                    ) : applicant.status === 'sent' ? (
+                      <Link href={`/admin/candidates/${applicant.id}#contract-form-section`} className="inline-flex items-center gap-2 rounded-xl bg-[#101b30] px-3 py-2 font-semibold text-white transition hover:opacity-90"><FileText className="size-4" aria-hidden="true" />Issue contract</Link>
+                    ) : (
+                      <span className="text-xs text-[#455c7d]">After offer</span>
+                    )}
                   </td>
                   <td className="px-5 py-4 text-right">
                     {applicant.status === 'sent' && <div className="flex flex-col items-end gap-2"><div className="flex items-center gap-2"><a href={`/api/admin/candidates/${applicant.id}/offer-pdf`} className="inline-flex items-center gap-2 rounded-xl border border-[#ded8ca] px-3 py-2 font-semibold text-[#101b30] transition hover:border-[#f47700] hover:text-[#f47700]"><Download className="size-4" aria-hidden="true" />PDF</a>{applicant.canDelete && <button type="button" onClick={() => deleteOffer(applicant)} disabled={deletingId !== null} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-3 py-2 font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-wait disabled:opacity-60" aria-label={`Delete old offer for ${applicant.fullName}`}>{deletingId === applicant.id ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Trash2 className="size-4" aria-hidden="true" />}{deletingId === applicant.id ? 'Deleting…' : 'Delete old offer'}</button>}</div>{!applicant.canDelete && applicant.deleteAvailableOn && <span className="text-xs text-[#455c7d]">Delete available after {applicant.deleteAvailableOn} UTC</span>}</div>}
