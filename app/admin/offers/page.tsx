@@ -42,6 +42,15 @@ export default async function OffersPage() {
     .order('offer_sent_at', { ascending: false, nullsFirst: false })
   if (offersError) throw new Error(`Could not load offers: ${offersError.message}`)
   const offers = (data ?? []) as OfferRow[]
+  // Contract columns arrive with supabase/migrations/20261228130000_add_contract_issuance.sql;
+  // tolerate their absence so this page keeps working before it is applied.
+  const { data: contractData, error: contractError } = await adminSupabase
+    .from('assessment_submissions')
+    .select('id,contract_status,contract_reference,contract_sent_at')
+    .not('contract_status', 'is', null)
+  const contractStorageReady = !contractError
+  const contractById = new Map((contractData ?? []).map(row => [row.id as string, row]))
+  const contractsSent = (contractData ?? []).filter(row => row.contract_status === 'sent').length
   const sentOffers = offers.filter(offer => offer.offer_status === 'sent')
   const sent = sentOffers.length
   const checklistRows = sentOffers.flatMap(offer => OFFER_DOCUMENT_CHECKLIST.map(document => ({
@@ -102,6 +111,8 @@ export default async function OffersPage() {
         sentAt: formatDate(offer.offer_sent_at),
         acceptanceDeadline: formatDate(offer.offer_acceptance_deadline),
         status: offer.offer_status === 'sent' ? 'sent' as const : offer.offer_status === 'failed' ? 'failed' as const : 'generating' as const,
+        contractStatus: (contractById.get(offer.id)?.contract_status as string | undefined) ?? null,
+        contractReference: (contractById.get(offer.id)?.contract_reference as string | undefined) ?? null,
         canDelete: offer.offer_status === 'sent' && deleteAvailableAt !== null && Date.now() > deleteAvailableAt.getTime(),
         deleteAvailableOn: deleteAvailableAt ? dateTimeFormat.format(deleteAvailableAt) : null,
       }
@@ -117,6 +128,8 @@ export default async function OffersPage() {
       sentAt: '—',
       acceptanceDeadline: '—',
       status: 'ready' as const,
+      contractStatus: null,
+      contractReference: null,
       canDelete: false,
       deleteAvailableOn: null,
     })),
@@ -128,14 +141,17 @@ export default async function OffersPage() {
       <AdminSidebar />
       <main className="min-w-0 flex-1 p-6 lg:p-12">
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#f47700]">CARE International</p>
-        <h1 className="mt-3 text-4xl font-semibold text-[#101b30]">Offer letters</h1>
-        <p className="mt-3 max-w-2xl text-lg text-[#455c7d]">Track offer letters and post-offer documents. Every candidate who completed an assessment is eligible for an offer; initial application document requests are tracked separately. Sent offers can be deleted after seven days.</p>
+        <h1 className="mt-3 text-4xl font-semibold text-[#101b30]">Offers &amp; contracts</h1>
+        <p className="mt-3 max-w-2xl text-lg text-[#455c7d]">Track offer letters, issue employment contracts, and follow post-offer documents. Every candidate who completed an assessment is eligible for an offer; initial application document requests are tracked separately. Sent offers can be deleted after seven days.</p>
 
-        <dl className="mt-8 grid max-w-4xl gap-4 sm:grid-cols-3">
+        <dl className="mt-8 grid max-w-4xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-[#ded8ca] bg-white p-5"><dt className="text-sm text-[#455c7d]">Ready to issue</dt><dd className="mt-1 text-3xl font-semibold text-[#101b30]">{readyToIssue}</dd></div>
           <div className="rounded-2xl border border-[#ded8ca] bg-white p-5"><dt className="text-sm text-[#455c7d]">Offers sent</dt><dd className="mt-1 text-3xl font-semibold text-[#101b30]">{sent}</dd></div>
+          <div className="rounded-2xl border border-[#ded8ca] bg-white p-5"><dt className="text-sm text-[#455c7d]">Contracts sent</dt><dd className="mt-1 text-3xl font-semibold text-[#101b30]">{contractsSent}</dd></div>
           <div className="rounded-2xl border border-[#ded8ca] bg-white p-5"><dt className="text-sm text-[#455c7d]">Needs attention</dt><dd className="mt-1 text-3xl font-semibold text-[#101b30]">{offers.length - sent}</dd></div>
         </dl>
+
+        {!contractStorageReady && <p className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900">Contract issuing needs the database migration <span className="font-mono">supabase/migrations/20261228130000_add_contract_issuance.sql</span> applied in Supabase. Contract drafts can still be prepared and downloaded from a candidate page.</p>}
 
         <OfferApplicantDirectory applicants={directoryApplicants} />
 

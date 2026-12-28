@@ -17,7 +17,7 @@ const items = [
   { label: 'Interviews', detail: 'Live candidate sessions', href: '/admin/interviews', icon: Video },
   { label: 'Call centre', detail: 'AI-assisted recruitment calls', href: '/admin/calls', icon: Headphones },
   { label: 'Skills invites', detail: 'Final screening assessments', href: '/admin/assessments', icon: ClipboardCheck },
-  { label: 'Offers', detail: 'Offer letters and responses', href: '/admin/offers', icon: FileText },
+  { label: 'Offers & contracts', detail: 'Offers, contracts and responses', href: '/admin/offers', icon: FileText },
   { label: 'Voices', detail: 'Interview voice settings', href: '/admin/interview-voices', icon: Mic2 },
   { label: 'Templates', detail: 'Recruitment email library', href: '/admin/templates', icon: FileText },
 ]
