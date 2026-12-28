@@ -81,7 +81,7 @@ export async function buildBlockDocumentPdf(input: BlockDocumentInput): Promise<
     const labelWidth = font.widthOfTextAtSize(input.documentLabel, 7)
     page.drawText(input.documentLabel, { x: 550 - labelWidth, y: 781, size: 7, font, color: muted })
     page.drawLine({ start: { x: 45, y: 766 }, end: { x: 550, y: 766 }, thickness: 2, color: orange })
-    page.drawImage(watermark, { x: 198, y: 230, width: 200, height: 200, opacity: 0.075 })
+    page.drawImage(watermark, { x: 128, y: 330, width: 340, height: 110, opacity: 0.06 })
   }
   header()
 
@@ -195,9 +195,12 @@ export async function buildBlockDocumentPdf(input: BlockDocumentInput): Promise<
   }
 
   const summaryTable = (rows: [string, string][]) => {
-    const valueX = 205
+    const keyWidth = 178
+    const valueX = LEFT + 205
     const valueWidth = LEFT + WIDTH - valueX - 12
-    const heights = rows.map(([, value]) => Math.max(22, wrap(value, font, 9.5, valueWidth).length * 12.5 + 10))
+    const heights = rows.map(([key, value]) => Math.max(24,
+      wrap(key.toUpperCase(), bold, 7.5, keyWidth).length * 10 + 12,
+      wrap(value, font, 9.5, valueWidth).length * 12.5 + 10))
     const total = heights.reduce((a, b) => a + b, 0)
     if (y - total < 75) newPage()
     const top = y + 14
@@ -207,7 +210,8 @@ export async function buildBlockDocumentPdf(input: BlockDocumentInput): Promise<
     rows.forEach(([key, value], index) => {
       const height = heights[index]
       if (index > 0) page.drawLine({ start: { x: LEFT, y: rowTop }, end: { x: LEFT + WIDTH, y: rowTop }, thickness: 0.5, color: rgb(0.85, 0.87, 0.9) })
-      page.drawText(key.toUpperCase(), { x: LEFT + 10, y: rowTop - 15, size: 7.5, font: bold, color: muted })
+      wrap(key.toUpperCase(), bold, 7.5, keyWidth).forEach((line, i) =>
+        page.drawText(line, { x: LEFT + 12, y: rowTop - 15 - i * 10, size: 7.5, font: bold, color: muted }))
       const emphasise = /salary/i.test(key)
       wrap(value, emphasise ? bold : font, 9.5, valueWidth).forEach((line, i) =>
         page.drawText(line, { x: valueX, y: rowTop - 15 - i * 12.5, size: 9.5, font: emphasise ? bold : font, color: emphasise ? navy : ink }))
@@ -240,7 +244,6 @@ export async function buildBlockDocumentPdf(input: BlockDocumentInput): Promise<
 
   // Recipient signature page
   newPage()
-  page.drawImage(stamp, { x: 405, y: 535, width: 105, height: 105, opacity: 0.72 })
   page.drawText(input.acceptance.heading, { x: 55, y, size: 15, font: bold, color: navy })
   y -= 30
   plainBlock('Acknowledgement', input.acceptance.paragraphs.map(text => ({ kind: 'p', text })))
@@ -254,6 +257,8 @@ export async function buildBlockDocumentPdf(input: BlockDocumentInput): Promise<
   }
   y -= 6
   plainBlock('Return instructions', [{ kind: 'p', text: input.acceptance.returnInstructions }])
+  if (y - 92 < BOTTOM) newPage()
+  page.drawImage(stamp, { x: LEFT + WIDTH - 126, y: y - 84, width: 112, height: 75, opacity: 0.85 })
 
   pages.forEach((target, index) => {
     target.drawLine({ start: { x: 45, y: 45 }, end: { x: 550, y: 45 }, thickness: 0.7, color: rgb(0.8, 0.82, 0.85) })
