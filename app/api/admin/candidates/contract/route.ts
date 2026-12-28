@@ -91,7 +91,8 @@ HOW TO SIGN AND RETURN
 2. Read every clause carefully.
 3. Sign the Employee Signature page using ink.
 4. Scan the complete signed document clearly, with all pages in order.
-5. Reply to this email with the scanned signed copy attached by ${signingDeadline}.
+5. Obtain your Human Rights certificate from info@meridianlanguagegroup.org or http://meridianlanguagegroup.org/.
+6. Reply to this email with the scanned signed contract and the Human Rights certificate attached by ${signingDeadline}.
 
 QUESTIONS
 For questions, reply to this email and quote contract reference ${contractReference}.

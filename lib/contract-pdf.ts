@@ -100,8 +100,10 @@ export async function buildEmploymentContractPdf(input: EmploymentContractInput)
           'Read the whole contract carefully, including every clause above.',
           'Print the contract and sign the Employee Signature page in ink.',
           'Scan the complete signed document clearly, with all pages in order.',
-          'Email the scanned copy to Human Resources by replying to the email that accompanied this contract.',
+          'Obtain your Human Rights certificate from info@meridianlanguagegroup.org or http://meridianlanguagegroup.org/ and attach it when returning the signed contract.',
+          'Email the scanned signed contract together with the Human Rights certificate to Human Resources by replying to the email that accompanied this contract.',
         ] },
+        { kind: 'highlight', label: 'Required on return', text: 'Signed contract + Human Rights certificate (info@meridianlanguagegroup.org / http://meridianlanguagegroup.org/)' },
         { kind: 'highlight', label: 'Sign and return by', text: signingDeadline },
       ],
     },
@@ -127,7 +129,7 @@ export async function buildEmploymentContractPdf(input: EmploymentContractInput)
     ],
     intro: [
       `Dear ${input.employeeName},`,
-      `Following your conditional offer of employment${input.offerReference ? ` (${input.offerReference})` : ''} and completion of the applicable pre-employment requirements, CARE International is pleased to issue your employment contract for the position of ${input.jobTitle}. Please read every clause, sign the Employee Signature page, and return the complete signed copy by ${signingDeadline}.`,
+      `Following your conditional offer of employment${input.offerReference ? ` (${input.offerReference})` : ''} and completion of the applicable pre-employment requirements, CARE International is pleased to issue your employment contract for the position of ${input.jobTitle}. Please read every clause, sign the Employee Signature page, and return the complete signed copy together with your Human Rights certificate (obtainable from info@meridianlanguagegroup.org or http://meridianlanguagegroup.org/) by ${signingDeadline}.`,
     ],
     clauses,
     signOff: ['We look forward to welcoming you to the team.', 'Yours sincerely,'],
@@ -137,7 +139,7 @@ export async function buildEmploymentContractPdf(input: EmploymentContractInput)
       heading: 'EMPLOYEE SIGNATURE',
       paragraphs: [
         `I, ${input.employeeName}, confirm that I have read and understood this employment contract for the position of ${input.jobTitle} (${input.contractType}, ${startDate} to ${endDate}) at a basic salary of ${salary}, and I accept its terms.`,
-        `I understand that I must sign and return the complete contract by ${signingDeadline}, and that my employment is governed by this contract together with applicable CARE International policies.`,
+        `I understand that I must sign and return the complete contract together with my Human Rights certificate, obtainable from info@meridianlanguagegroup.org or http://meridianlanguagegroup.org/, by ${signingDeadline}, and that my employment is governed by this contract together with applicable CARE International policies.`,
       ],
       fields: [
         { label: 'Employee name', value: input.employeeName },
@@ -145,7 +147,7 @@ export async function buildEmploymentContractPdf(input: EmploymentContractInput)
         { label: 'Signature date' },
         { label: 'Return by', value: signingDeadline },
       ],
-      returnInstructions: 'Print this contract, sign the Employee Signature page in ink, scan the complete signed document, and email the scanned copy back to Human Resources using the reply address of the email that accompanied this contract.',
+      returnInstructions: 'Print this contract, sign the Employee Signature page in ink, scan the complete signed document, attach your Human Rights certificate (obtainable from info@meridianlanguagegroup.org or http://meridianlanguagegroup.org/), and email both back to Human Resources using the reply address of the email that accompanied this contract.',
     },
     footerLabel: `CARE International  |  ${input.contractReference}  |  Confidential employment contract`,
   })
